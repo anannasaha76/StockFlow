@@ -549,6 +549,16 @@ class Store {
         return { ok: true, order };
     }
 
+    getActivities() {
+        return this.state.activities;
+    }
+
+    clearActivities() {
+        this.state.activities = [];
+        this.save();
+        return { ok: true };
+    }
+
     getTheme() {
         return localStorage.getItem(THEME_KEY) || 'light';
     }

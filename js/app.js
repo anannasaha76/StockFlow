@@ -4,6 +4,7 @@ import { renderDashboardSkeleton, renderDashboardView } from './views/dashboardV
 import { renderProductsView } from './views/productsView.js';
 import { renderInventoryView } from './views/inventoryView.js';
 import { renderOrdersView } from './views/ordersView.js';
+import { renderActivityView } from './views/activityView.js';
 import { showToast } from './utils.js';
 
 const VIEW_META = {
@@ -89,6 +90,8 @@ function navigateTo(viewKey, { showLoading = false } = {}) {
             renderInventoryView(container, { onDataChange: updateSidebarBadges });
         } else if (currentView === 'orders') {
             renderOrdersView(container, { onDataChange: updateSidebarBadges });
+        } else if (currentView === 'activity') {
+            renderActivityView(container);
         } else {
             renderPlaceholderView(container, currentView);
         }
