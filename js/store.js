@@ -2,6 +2,8 @@
  * Centralized LocalStorage state management and fictional seed data for StockFlow.
  */
 
+import { generateProductId, validateProductInput } from './products.js';
+
 const STORAGE_KEY = 'stockflow_state_v1';
 const THEME_KEY = 'stockflow_theme_v1';
 
@@ -254,6 +256,91 @@ class Store {
 
     getOrders() {
         return this.state.orders;
+    }
+
+    logActivity(type, description) {
+        const entry = {
+            id: `ACT-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+            type,
+            description,
+            timestamp: new Date().toISOString(),
+        };
+        this.state.activities.unshift(entry);
+    }
+
+    addProduct(input) {
+        const validation = validateProductInput(input, this.state.products, null);
+        if (!validation.valid) {
+            return { ok: false, errors: validation.errors };
+        }
+
+        const now = new Date().toISOString();
+        const product = {
+            id: generateProductId(this.state.products),
+            ...validation.data,
+            createdAt: now,
+            updatedAt: now,
+        };
+
+        this.state.products.unshift(product);
+        this.logActivity(
+            'product',
+            `Created product "${product.name}" (SKU: ${product.sku}, Stock: ${product.stock})`
+        );
+        this.save();
+        return { ok: true, product };
+    }
+
+    updateProduct(id, input) {
+        const index = this.state.products.findIndex((p) => p.id === id);
+        if (index === -1) {
+            return { ok: false, errors: { form: 'Product not found.' } };
+        }
+
+        const existing = this.state.products[index];
+        const validation = validateProductInput(input, this.state.products, id);
+        if (!validation.valid) {
+            return { ok: false, errors: validation.errors };
+        }
+
+        const now = new Date().toISOString();
+        const updated = {
+            ...existing,
+            ...validation.data,
+            updatedAt: now,
+        };
+
+        this.state.products[index] = updated;
+
+        if (existing.stock !== updated.stock) {
+            this.state.stockAdjustments.unshift({
+                id: `ADJ-${Date.now()}`,
+                productId: updated.id,
+                productName: updated.name,
+                sku: updated.sku,
+                delta: updated.stock - existing.stock,
+                previousStock: existing.stock,
+                newStock: updated.stock,
+                reason: 'Updated via Product edit',
+                createdAt: now,
+            });
+        }
+
+        this.logActivity('product', `Updated product "${updated.name}" (${updated.id})`);
+        this.save();
+        return { ok: true, product: updated };
+    }
+
+    deleteProduct(id) {
+        const index = this.state.products.findIndex((p) => p.id === id);
+        if (index === -1) {
+            return { ok: false, error: 'Product not found.' };
+        }
+
+        const [removed] = this.state.products.splice(index, 1);
+        this.logActivity('product', `Deleted product "${removed.name}" (SKU: ${removed.sku})`);
+        this.save();
+        return { ok: true, product: removed };
     }
 
     getTheme() {

@@ -1,6 +1,7 @@
 import { store } from './store.js';
 import { computeDashboardMetrics } from './analytics.js';
 import { renderDashboardSkeleton, renderDashboardView } from './views/dashboardView.js';
+import { renderProductsView } from './views/productsView.js';
 import { showToast } from './utils.js';
 
 const VIEW_META = {
@@ -80,6 +81,8 @@ function navigateTo(viewKey, { showLoading = false } = {}) {
 
         if (currentView === 'dashboard') {
             renderDashboardView(container, state, { onNavigate: navigateTo });
+        } else if (currentView === 'products') {
+            renderProductsView(container, { onDataChange: updateSidebarBadges });
         } else {
             renderPlaceholderView(container, currentView);
         }
