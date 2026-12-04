@@ -3,6 +3,7 @@
  */
 
 import { generateProductId, validateProductInput } from './products.js';
+import { validateStockAdjustment, validateThreshold } from './inventory.js';
 
 const STORAGE_KEY = 'stockflow_state_v1';
 const THEME_KEY = 'stockflow_theme_v1';
@@ -341,6 +342,73 @@ class Store {
         this.logActivity('product', `Deleted product "${removed.name}" (SKU: ${removed.sku})`);
         this.save();
         return { ok: true, product: removed };
+    }
+
+    getStockAdjustments() {
+        return this.state.stockAdjustments;
+    }
+
+    adjustProductStock(productId, deltaRaw, reasonRaw = '') {
+        const product = this.state.products.find((p) => p.id === productId);
+        if (!product) {
+            return { ok: false, error: 'Product not found.' };
+        }
+
+        const check = validateStockAdjustment(product.stock, deltaRaw, reasonRaw);
+        if (!check.valid) {
+            return { ok: false, error: check.error };
+        }
+
+        const now = new Date().toISOString();
+        product.stock = check.newStock;
+        product.updatedAt = now;
+
+        const adjustment = {
+            id: `ADJ-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+            productId: product.id,
+            productName: product.name,
+            sku: product.sku,
+            delta: check.delta,
+            previousStock: check.previousStock,
+            newStock: check.newStock,
+            reason: check.reason,
+            createdAt: now,
+        };
+
+        this.state.stockAdjustments.unshift(adjustment);
+        const sign = check.delta > 0 ? `+${check.delta}` : String(check.delta);
+        this.logActivity(
+            'inventory',
+            `Adjusted stock for "${product.name}" (${sign}): ${check.previousStock} -> ${check.newStock} (${check.reason})`
+        );
+        this.save();
+        return { ok: true, product, adjustment };
+    }
+
+    updateLowStockThreshold(productId, thresholdRaw) {
+        const product = this.state.products.find((p) => p.id === productId);
+        if (!product) {
+            return { ok: false, error: 'Product not found.' };
+        }
+
+        const check = validateThreshold(thresholdRaw);
+        if (!check.valid) {
+            return { ok: false, error: check.error };
+        }
+
+        const previous = Number(product.lowStockThreshold) || 0;
+        if (previous === check.threshold) {
+            return { ok: true, product };
+        }
+
+        product.lowStockThreshold = check.threshold;
+        product.updatedAt = new Date().toISOString();
+        this.logActivity(
+            'inventory',
+            `Updated low-stock threshold for "${product.name}" from ${previous} to ${check.threshold}`
+        );
+        this.save();
+        return { ok: true, product };
     }
 
     getTheme() {
