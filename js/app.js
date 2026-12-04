@@ -3,6 +3,7 @@ import { computeDashboardMetrics } from './analytics.js';
 import { renderDashboardSkeleton, renderDashboardView } from './views/dashboardView.js';
 import { renderProductsView } from './views/productsView.js';
 import { renderInventoryView } from './views/inventoryView.js';
+import { renderOrdersView } from './views/ordersView.js';
 import { showToast } from './utils.js';
 
 const VIEW_META = {
@@ -86,6 +87,8 @@ function navigateTo(viewKey, { showLoading = false } = {}) {
             renderProductsView(container, { onDataChange: updateSidebarBadges });
         } else if (currentView === 'inventory') {
             renderInventoryView(container, { onDataChange: updateSidebarBadges });
+        } else if (currentView === 'orders') {
+            renderOrdersView(container, { onDataChange: updateSidebarBadges });
         } else {
             renderPlaceholderView(container, currentView);
         }

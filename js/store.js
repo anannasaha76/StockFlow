@@ -4,6 +4,11 @@
 
 import { generateProductId, validateProductInput } from './products.js';
 import { validateStockAdjustment, validateThreshold } from './inventory.js';
+import {
+    generateOrderId,
+    validateOrderInput,
+    validateOrderStatusTransition,
+} from './orders.js';
 
 const STORAGE_KEY = 'stockflow_state_v1';
 const THEME_KEY = 'stockflow_theme_v1';
@@ -409,6 +414,139 @@ class Store {
         );
         this.save();
         return { ok: true, product };
+    }
+
+    createOrder(input) {
+        const validation = validateOrderInput(input, this.state.products);
+        if (!validation.valid) {
+            return { ok: false, errors: validation.errors };
+        }
+
+        const now = new Date().toISOString();
+        const orderId = generateOrderId(this.state.orders);
+        const { customerName, customerEmail, items, total } = validation.data;
+
+        // Deduct stock atomically after all items passed validation
+        for (const item of items) {
+            const product = this.state.products.find((p) => p.id === item.productId);
+            if (!product) continue;
+
+            const previousStock = Number(product.stock) || 0;
+            const newStock = previousStock - item.quantity;
+            product.stock = newStock;
+            product.updatedAt = now;
+
+            this.state.stockAdjustments.unshift({
+                id: `ADJ-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+                productId: product.id,
+                productName: product.name,
+                sku: product.sku,
+                delta: -item.quantity,
+                previousStock,
+                newStock,
+                reason: `Order ${orderId} created`,
+                createdAt: now,
+            });
+        }
+
+        const order = {
+            id: orderId,
+            customerName,
+            customerEmail,
+            items,
+            total,
+            status: 'Pending',
+            stockRestored: false,
+            createdAt: now,
+            updatedAt: now,
+        };
+
+        this.state.orders.unshift(order);
+        this.logActivity(
+            'order',
+            `Created order ${order.id} for ${order.customerName} ($${order.total.toFixed(2)})`
+        );
+        this.save();
+        return { ok: true, order };
+    }
+
+    updateOrderStatus(orderId, nextStatus) {
+        const order = this.state.orders.find((o) => o.id === orderId);
+        if (!order) {
+            return { ok: false, error: 'Order not found.' };
+        }
+
+        const check = validateOrderStatusTransition(order.status, nextStatus);
+        if (!check.valid) {
+            return { ok: false, error: check.error };
+        }
+
+        if (order.status === nextStatus) {
+            return { ok: true, order };
+        }
+
+        if (nextStatus === 'Cancelled') {
+            return this.cancelOrder(orderId);
+        }
+
+        const previousStatus = order.status;
+        order.status = nextStatus;
+        order.updatedAt = new Date().toISOString();
+
+        this.logActivity(
+            'order',
+            `Order ${order.id} status changed from ${previousStatus} to ${nextStatus}`
+        );
+        this.save();
+        return { ok: true, order };
+    }
+
+    cancelOrder(orderId) {
+        const order = this.state.orders.find((o) => o.id === orderId);
+        if (!order) {
+            return { ok: false, error: 'Order not found.' };
+        }
+
+        // Idempotency guard: never restore stock twice
+        if (order.status === 'Cancelled' || order.stockRestored === true) {
+            return { ok: false, error: `Order ${order.id} is already cancelled.` };
+        }
+
+        const now = new Date().toISOString();
+
+        for (const item of order.items || []) {
+            const product = this.state.products.find((p) => p.id === item.productId);
+            if (!product) continue;
+
+            const previousStock = Number(product.stock) || 0;
+            const qty = Math.max(0, Number(item.quantity) || 0);
+            const newStock = previousStock + qty;
+            product.stock = newStock;
+            product.updatedAt = now;
+
+            this.state.stockAdjustments.unshift({
+                id: `ADJ-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+                productId: product.id,
+                productName: product.name,
+                sku: product.sku,
+                delta: qty,
+                previousStock,
+                newStock,
+                reason: `Order ${order.id} cancelled (stock restored)`,
+                createdAt: now,
+            });
+        }
+
+        order.status = 'Cancelled';
+        order.stockRestored = true;
+        order.updatedAt = now;
+
+        this.logActivity(
+            'order',
+            `Cancelled order ${order.id} for ${order.customerName} and restored stock`
+        );
+        this.save();
+        return { ok: true, order };
     }
 
     getTheme() {
