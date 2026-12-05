@@ -72,23 +72,12 @@ Because StockFlow uses native ES6 modules (`<script type="module">`), serve the 
    ```
 
 2. **Start a local static server** (choose any one option):
-   - **VS Code Live Server:** Right-click `index.html` and select **Open with Live Server**.
-   - **Node.js (`serve`):**
-     ```bash
-     npx serve .
-     ```
-   - **Python 3:**
-     ```bash
-     python -m http.server 5500
-     ```
+   - **VS Code Live Server:** Right-click `index.html` and select **Open with Live 
 
 3. **Open in your browser**
    - Visit the local URL printed by your server (e.g., `http://localhost:5500` or `http://localhost:3000`).
 
-4. **Resetting Demo Data (Optional)**
-   - On first load, StockFlow seeds `localStorage` with fictional demo products, orders, and activity entries.
-   - To reset back to the initial seed state, open Browser DevTools → **Application** → **Local Storage**, delete the `stockflow_state_v1` key, and reload the page.
 
 ## Deployment
 
-StockFlow is a zero-build static site and can be deployed directly to **Vercel**, **Netlify**, or **GitHub Pages** with the repository root (`/`) as the publish directory.
+Deployment Link: https://stockflow-seven-sable.vercel.app/
